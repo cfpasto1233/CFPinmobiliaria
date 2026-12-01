@@ -4,6 +4,133 @@
     <a routerLink="/admin/propiedades/nueva" class="btn btn-success">+ Nueva propiedad</a>
   </div>
 
+  <div class="card border-0 shadow-sm propiedades-filtros" role="search" aria-label="Filtros de propiedades">
+    <div class="card-body">
+      <div class="propiedades-filtros-principal">
+        <div>
+          <label class="form-label" for="filtro-busqueda">Buscar</label>
+          <input
+            id="filtro-busqueda"
+            type="search"
+            class="form-control"
+            maxlength="100"
+            placeholder="Nombre o ubicación"
+            [value]="busqueda()"
+            (input)="onBusquedaInput($event)"
+          />
+        </div>
+        <div>
+          <label class="form-label" for="filtro-orden">Ordenar por</label>
+          <ng-select
+            labelForId="filtro-orden"
+            [items]="ordenOptions"
+            bindLabel="label"
+            bindValue="value"
+            [clearable]="false"
+            [searchable]="false"
+            [appendTo]="'body'"
+            [ngModel]="query().orden"
+            (ngModelChange)="apply({ orden: $event })"
+          ></ng-select>
+        </div>
+        <button
+          type="button"
+          class="btn btn-soft-secondary propiedades-filtros-toggle"
+          aria-controls="filtros-avanzados"
+          [attr.aria-expanded]="filtersOpen()"
+          (click)="filtersOpen.set(!filtersOpen())"
+        >
+          {{ filtersOpen() ? 'Ocultar filtros' : 'Más filtros' }}
+          @if (collapsedFilters() > 0) {
+            ({{ collapsedFilters() }})
+          }
+        </button>
+      </div>
+
+      <div id="filtros-avanzados" class="propiedades-filtros-avanzados" [class.is-open]="filtersOpen()">
+        <div>
+          <label class="form-label" for="filtro-tipo">Operación</label>
+          <ng-select
+            labelForId="filtro-tipo"
+            placeholder="Todas"
+            [items]="tipoOptions"
+            bindLabel="label"
+            bindValue="value"
+            [searchable]="false"
+            [appendTo]="'body'"
+            [ngModel]="query().tipo"
+            (ngModelChange)="apply({ tipo: $event ?? null })"
+          ></ng-select>
+        </div>
+        <div>
+          <label class="form-label" for="filtro-tipo-inmueble">Tipo de inmueble</label>
+          <ng-select
+            labelForId="filtro-tipo-inmueble"
+            placeholder="Todos"
+            [items]="tipoInmuebleOptions"
+            bindLabel="label"
+            bindValue="value"
+            [searchable]="false"
+            [appendTo]="'body'"
+            [ngModel]="query().tipoInmueble"
+            (ngModelChange)="apply({ tipoInmueble: $event ?? null })"
+          ></ng-select>
+        </div>
+        <div>
+          <label class="form-label" for="filtro-precio-min">Precio mínimo (COP)</label>
+          <input
+            id="filtro-precio-min"
+            type="number"
+            min="0"
+            inputmode="numeric"
+            class="form-control"
+            placeholder="Sin mínimo"
+            [class.is-invalid]="rangoInvalido()"
+            [value]="precioMin() ?? ''"
+            (input)="onPrecioInput('precioMin', $event)"
+          />
+          @if (precioMin() !== null) {
+            <div class="form-text">{{ precioMin() | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</div>
+          }
+        </div>
+        <div>
+          <label class="form-label" for="filtro-precio-max">Precio máximo (COP)</label>
+          <input
+            id="filtro-precio-max"
+            type="number"
+            min="0"
+            inputmode="numeric"
+            class="form-control"
+            placeholder="Sin máximo"
+            [class.is-invalid]="rangoInvalido()"
+            [value]="precioMax() ?? ''"
+            (input)="onPrecioInput('precioMax', $event)"
+          />
+          @if (precioMax() !== null) {
+            <div class="form-text">{{ precioMax() | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</div>
+          }
+        </div>
+      </div>
+
+      @if (rangoInvalido()) {
+        <div class="form-error">El precio mínimo es mayor que el máximo.</div>
+      }
+
+      <div class="propiedades-filtros-resumen">
+        <span aria-live="polite">
+          @if (loading()) {
+            Buscando…
+          } @else {
+            {{ count() }} {{ count() === 1 ? 'propiedad' : 'propiedades' }}
+          }
+        </span>
+        @if (activeFilters() > 0) {
+          <button type="button" class="btn btn-sm btn-link p-0" (click)="clearFilters()">Limpiar filtros</button>
+        }
+      </div>
+    </div>
+  </div>
+
   @if (error(); as err) {
     <div class="alert alert-danger">{{ err }}</div>
   }
@@ -15,16 +142,37 @@
           <div class="spinner-border text-primary"></div>
         </div>
       } @else if (items().length === 0) {
-        <div class="text-center py-5 text-muted">Sin propiedades registradas.</div>
+        @if (!error()) {
+          <div class="text-center py-5 text-muted">
+            @if (count() > 0) {
+              Esta página quedó vacía.
+              <button type="button" class="btn btn-link p-0 align-baseline" (click)="apply({ page: 1 })">
+                Ir a la primera
+              </button>
+            } @else if (activeFilters() > 0) {
+              Ninguna propiedad coincide con los filtros.
+              <button type="button" class="btn btn-link p-0 align-baseline" (click)="clearFilters()">
+                Limpiar filtros
+              </button>
+            } @else {
+              Sin propiedades registradas.
+            }
+          </div>
+        }
       } @else {
-        @if (items().length > 1) {
+        @if (canDrag()) {
           <p class="propiedades-list-hint">
             Arrastra <span class="propiedades-list-hint-icon">⠿</span> para ordenar. Las primeras
             {{ destacadasCount }} son las que se muestran como campaña destacada en el inicio.
           </p>
+        } @else if (!vistaPortada()) {
+          <p class="propiedades-list-hint">
+            Para elegir cuáles salen en el inicio, ve al
+            <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="verPortada()">orden de portada</button>.
+          </p>
         }
 
-        <div class="propiedades-table-scroll">
+        <div class="propiedades-table-scroll" [class.is-loading]="loading()" [attr.aria-busy]="loading()">
           <div class="propiedades-grid propiedades-grid-head" role="row">
             <span></span>
             <span></span>
@@ -32,22 +180,27 @@
             <span>Ubicación</span>
             <span>Tipo</span>
             <span>Precio</span>
-            <span>Acciones</span>
+            <span>Creada</span>
+            <span class="text-end">Acciones</span>
           </div>
 
           <div class="propiedades-grid-body" cdkDropList (cdkDropListDropped)="onDrop($event)">
             @for (item of items(); track item.id; let i = $index) {
               <div
                 class="propiedades-grid propiedades-row"
-                [class.is-destacada]="i < destacadasCount"
+                [class.is-destacada]="portadaLista() && i < destacadasCount"
                 cdkDrag
-                [cdkDragDisabled]="items().length < 2"
+                [cdkDragDisabled]="!canDrag()"
               >
-                <span class="propiedades-drag-handle" cdkDragHandle aria-label="Arrastrar para reordenar">⠿</span>
+                @if (canDrag()) {
+                  <span class="propiedades-drag-handle" cdkDragHandle aria-label="Arrastrar para reordenar">⠿</span>
+                } @else {
+                  <span></span>
+                }
                 <img [src]="item.foto_principal_url" [alt]="item.nombre" class="propiedades-list-thumb" />
                 <span class="propiedades-cell-nombre">
                   {{ item.nombre }}
-                  @if (i < destacadasCount) {
+                  @if (portadaLista() && i < destacadasCount) {
                     <span class="propiedades-badge-destacada">En portada</span>
                   }
                 </span>
@@ -58,8 +211,10 @@
                     @case ('oferta') { Oferta }
                     @default { Venta }
                   }
+                  <small class="propiedades-cell-inmueble">{{ item.tipo_inmueble }}</small>
                 </span>
                 <span>{{ item.precio | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</span>
+                <span>{{ item.created_at | date: 'd MMM y' }}</span>
                 <span class="propiedades-row-actions">
                   <a
                     [routerLink]="['/admin/propiedades', item.id, 'editar']"
@@ -73,7 +228,7 @@
                 </span>
               </div>
 
-              @if (i === destacadasCount - 1 && items().length > destacadasCount) {
+              @if (portadaLista() && i === destacadasCount - 1 && items().length > destacadasCount) {
                 <div class="propiedades-divider">
                   <span>No se muestran en el inicio, solo en el listado completo</span>
                 </div>
@@ -81,6 +236,28 @@
             }
           </div>
         </div>
+      }
+
+      @if (totalPages() > 1) {
+        <nav class="propiedades-paginacion" aria-label="Paginación de propiedades">
+          <button
+            type="button"
+            class="btn btn-sm btn-soft-secondary"
+            [disabled]="query().page <= 1 || loading()"
+            (click)="apply({ page: query().page - 1 })"
+          >
+            Anterior
+          </button>
+          <span>Página {{ query().page }} de {{ totalPages() }}</span>
+          <button
+            type="button"
+            class="btn btn-sm btn-soft-secondary"
+            [disabled]="query().page >= totalPages() || loading()"
+            (click)="apply({ page: query().page + 1 })"
+          >
+            Siguiente
+          </button>
+        </nav>
       }
     </div>
   </div>

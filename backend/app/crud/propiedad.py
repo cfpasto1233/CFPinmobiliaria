@@ -1,11 +1,24 @@
 import uuid
+from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.propiedad import Propiedad
 from app.models.propiedad_foto import PropiedadFoto
-from app.schemas.propiedad import PropiedadForm, PropiedadUpdate
+from app.schemas.propiedad import (
+    DireccionOrden,
+    OrdenPropiedades,
+    PropiedadForm,
+    PropiedadUpdate,
+    TipoInmueble,
+    TipoPropiedad,
+)
+
+# Para que "narino" encuentre "Nariño" y "bogota" encuentre "Bogotá" sin depender
+# de la extensión unaccent de PostgreSQL (que exigiría una migración).
+_CON_TILDE = "áéíóúüñ"
+_SIN_TILDE = "aeiouun"
 
 
 def create_propiedad(
@@ -45,11 +58,62 @@ def update_propiedad(*, session: Session, db_obj: Propiedad, obj_in: PropiedadUp
     return db_obj
 
 
-def list_propiedades(*, session: Session, skip: int = 0, limit: int = 100) -> tuple[list[Propiedad], int]:
-    count = session.scalar(select(func.count()).select_from(Propiedad))
+def _orden_propiedades(ordenar_por: OrdenPropiedades, direccion: DireccionOrden) -> tuple:
+    # El id al final desempata y mantiene estable la paginación.
+    if ordenar_por == "portada":
+        # Orden manual (drag & drop del admin): es el que usan la landing y los listados
+        # públicos, y no admite invertirse.
+        return (
+            Propiedad.destacada.desc(),
+            Propiedad.orden.asc(),
+            Propiedad.created_at.asc(),
+            Propiedad.id,
+        )
+    columna = Propiedad.precio if ordenar_por == "precio" else Propiedad.created_at
+    principal = columna.asc() if direccion == "asc" else columna.desc()
+    return (principal, Propiedad.created_at.desc(), Propiedad.id)
+
+
+def list_propiedades(
+    *,
+    session: Session,
+    skip: int = 0,
+    limit: int = 100,
+    q: str | None = None,
+    tipo: TipoPropiedad | None = None,
+    tipo_inmueble: TipoInmueble | None = None,
+    precio_min: Decimal | None = None,
+    precio_max: Decimal | None = None,
+    ordenar_por: OrdenPropiedades = "portada",
+    direccion: DireccionOrden = "desc",
+) -> tuple[list[Propiedad], int]:
+    filtros = []
+    if q and q.strip():
+        termino = q.strip().lower().translate(str.maketrans(_CON_TILDE, _SIN_TILDE))
+        filtros.append(
+            or_(
+                *(
+                    func.translate(func.lower(columna), _CON_TILDE, _SIN_TILDE).contains(
+                        termino, autoescape=True
+                    )
+                    for columna in (Propiedad.nombre, Propiedad.ubicacion)
+                )
+            )
+        )
+    if tipo is not None:
+        filtros.append(Propiedad.tipo == tipo)
+    if tipo_inmueble is not None:
+        filtros.append(Propiedad.tipo_inmueble == tipo_inmueble)
+    if precio_min is not None:
+        filtros.append(Propiedad.precio >= precio_min)
+    if precio_max is not None:
+        filtros.append(Propiedad.precio <= precio_max)
+
+    count = session.scalar(select(func.count()).select_from(Propiedad).where(*filtros))
     items = session.scalars(
         select(Propiedad)
-        .order_by(Propiedad.destacada.desc(), Propiedad.orden.asc(), Propiedad.created_at.asc())
+        .where(*filtros)
+        .order_by(*_orden_propiedades(ordenar_por, direccion))
         .offset(skip)
         .limit(limit)
     ).all()
