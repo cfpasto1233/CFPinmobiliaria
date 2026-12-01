@@ -2,7 +2,7 @@ import uuid
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from pydantic import ValidationError
 
 from app.api.deps import SessionDep, SuperUser
@@ -25,6 +25,8 @@ from app.crud.solicitud_documento_propietario import (
     marcar_token_usado,
 )
 from app.schemas.propiedad import (
+    DireccionOrden,
+    OrdenPropiedades,
     PropiedadesPublic,
     PropiedadesReorder,
     PropiedadForm,
@@ -46,8 +48,30 @@ def _mensaje_error_validacion(exc: ValidationError) -> str:
 
 
 @router.get("/", response_model=PropiedadesPublic)
-def read_propiedades(session: SessionDep, skip: int = 0, limit: int = 100) -> PropiedadesPublic:
-    items, count = list_propiedades(session=session, skip=skip, limit=limit)
+def read_propiedades(
+    session: SessionDep,
+    skip: int = 0,
+    limit: int = 100,
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    tipo: TipoPropiedad | None = None,
+    tipo_inmueble: TipoInmueble | None = None,
+    precio_min: Annotated[Decimal | None, Query(ge=0)] = None,
+    precio_max: Annotated[Decimal | None, Query(ge=0)] = None,
+    ordenar_por: OrdenPropiedades = "portada",
+    direccion: DireccionOrden = "desc",
+) -> PropiedadesPublic:
+    items, count = list_propiedades(
+        session=session,
+        skip=skip,
+        limit=limit,
+        q=q,
+        tipo=tipo,
+        tipo_inmueble=tipo_inmueble,
+        precio_min=precio_min,
+        precio_max=precio_max,
+        ordenar_por=ordenar_por,
+        direccion=direccion,
+    )
     return PropiedadesPublic(data=list(items), count=count)
 
 

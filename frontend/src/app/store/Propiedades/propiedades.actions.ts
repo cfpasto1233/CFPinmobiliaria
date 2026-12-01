@@ -1,6 +1,7 @@
 import { createAction, props } from '@ngrx/store';
 import { PropiedadPublic, PropiedadUpdate } from '../../../client';
 import { PropiedadForm } from './propiedad-form.model';
+import { PropiedadesAdminQuery } from './propiedades-admin-query.model';
 
 export const PropiedadesActions = {
   load: createAction('[Propiedades] Load'),
@@ -9,6 +10,20 @@ export const PropiedadesActions = {
     props<{ items: PropiedadPublic[]; count: number }>(),
   ),
   loadFailure: createAction('[Propiedades] Load Failure', props<{ error: string }>()),
+
+  // Listado del admin: filtros, orden y paginación se resuelven en el backend. Tiene estado
+  // propio para no alterar `items`, que consumen la landing y las páginas públicas.
+  adminLoad: createAction('[Propiedades] Admin Load'),
+  adminQueryChanged: createAction(
+    '[Propiedades] Admin Query Changed',
+    props<{ changes: Partial<PropiedadesAdminQuery> }>(),
+  ),
+  adminFiltersCleared: createAction('[Propiedades] Admin Filters Cleared'),
+  adminLoadSuccess: createAction(
+    '[Propiedades] Admin Load Success',
+    props<{ items: PropiedadPublic[]; count: number }>(),
+  ),
+  adminLoadFailure: createAction('[Propiedades] Admin Load Failure', props<{ error: string }>()),
 
   loadOne: createAction('[Propiedades] Load One', props<{ id: string }>()),
   loadOneSuccess: createAction('[Propiedades] Load One Success', props<{ item: PropiedadPublic }>()),

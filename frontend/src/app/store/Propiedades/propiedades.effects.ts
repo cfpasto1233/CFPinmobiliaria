@@ -1,15 +1,34 @@
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { catchError, exhaustMap, map, of, switchMap, tap } from 'rxjs';
+import { Store } from '@ngrx/store';
+import { catchError, exhaustMap, map, of, switchMap, tap, withLatestFrom } from 'rxjs';
 import { PropiedadesService } from '../../../client';
 import { PropiedadUploadService } from '../../features/admin/propiedades/propiedad-upload.service';
 import { extractErrorMessage } from '../../core/http/http-error.util';
+import {
+  PropiedadesAdminOrden,
+  PropiedadesAdminQuery,
+  adminPageSize,
+} from './propiedades-admin-query.model';
 import { PropiedadesActions } from './propiedades.actions';
+import { selectPropiedadesAdminQuery } from './propiedades.selectors';
+
+const ORDEN_API: Record<
+  PropiedadesAdminOrden,
+  { ordenarPor: 'portada' | 'fecha' | 'precio'; direccion: 'asc' | 'desc' }
+> = {
+  recientes: { ordenarPor: 'fecha', direccion: 'desc' },
+  antiguas: { ordenarPor: 'fecha', direccion: 'asc' },
+  'precio-desc': { ordenarPor: 'precio', direccion: 'desc' },
+  'precio-asc': { ordenarPor: 'precio', direccion: 'asc' },
+  portada: { ordenarPor: 'portada', direccion: 'desc' },
+};
 
 @Injectable()
 export class PropiedadesEffects {
   private readonly actions$ = inject(Actions);
+  private readonly store = inject(Store);
   private readonly router = inject(Router);
   private readonly propiedadesService = inject(PropiedadesService);
   private readonly uploadService = inject(PropiedadUploadService);
@@ -23,6 +42,35 @@ export class PropiedadesEffects {
           catchError((error) =>
             of(
               PropiedadesActions.loadFailure({
+                error: extractErrorMessage(error, 'No pudimos cargar las propiedades.'),
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  // switchMap: al cambiar filtros seguido solo importa la respuesta de la última consulta.
+  adminLoad$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(
+        PropiedadesActions.adminLoad,
+        PropiedadesActions.adminQueryChanged,
+        PropiedadesActions.adminFiltersCleared,
+        // Tras borrar, o si falla el reordenamiento, se vuelve a pedir la página actual.
+        PropiedadesActions.removeSuccess,
+        PropiedadesActions.reorderFailure,
+      ),
+      withLatestFrom(this.store.select(selectPropiedadesAdminQuery)),
+      switchMap(([, query]) =>
+        this.fetchAdminPage(query).pipe(
+          map((response) =>
+            PropiedadesActions.adminLoadSuccess({ items: response.data, count: response.count }),
+          ),
+          catchError((error) =>
+            of(
+              PropiedadesActions.adminLoadFailure({
                 error: extractErrorMessage(error, 'No pudimos cargar las propiedades.'),
               }),
             ),
@@ -255,4 +303,20 @@ export class PropiedadesEffects {
       ),
     ),
   );
+
+  private fetchAdminPage(query: PropiedadesAdminQuery) {
+    const size = adminPageSize(query);
+    const { ordenarPor, direccion } = ORDEN_API[query.orden];
+    return this.propiedadesService.readPropiedadesApiV1PropiedadesGet(
+      (query.page - 1) * size,
+      size,
+      query.q.trim() || undefined,
+      query.tipo ?? undefined,
+      query.tipoInmueble ?? undefined,
+      query.precioMin ?? undefined,
+      query.precioMax ?? undefined,
+      ordenarPor,
+      direccion,
+    );
+  }
 }
