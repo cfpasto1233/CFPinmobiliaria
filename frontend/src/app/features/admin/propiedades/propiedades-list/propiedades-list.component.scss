@@ -34,6 +34,68 @@
   box-shadow: $cfpasto-shadow-md;
 }
 
+.propiedades-filtros {
+  margin-bottom: 1rem;
+
+  // El tema de ng-select trae 36px; se iguala a la altura de .form-control.
+  ::ng-deep .ng-select .ng-select-container {
+    min-height: 42px;
+    border-color: $cfpasto-border;
+    border-radius: $cfpasto-radius;
+    font-size: $cfpasto-text-sm;
+  }
+}
+
+.propiedades-filtros-principal {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.propiedades-filtros-toggle {
+  display: none;
+}
+
+.propiedades-filtros-avanzados {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.propiedades-filtros-resumen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  font-size: $cfpasto-text-sm;
+  color: $cfpasto-text-muted;
+}
+
+@media (max-width: 1199.98px) {
+  .propiedades-filtros-avanzados {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767.98px) {
+  .propiedades-filtros-principal,
+  .propiedades-filtros-avanzados {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .propiedades-filtros-toggle {
+    display: block;
+  }
+
+  .propiedades-filtros-avanzados:not(.is-open) {
+    display: none;
+  }
+}
+
 .propiedades-list-hint {
   // No display:flex aquí: con nodos de texto sueltos como hijos, cada
   // corrida de texto se vuelve un "anonymous flex item" con min-width:auto,
@@ -65,15 +127,22 @@
 .propiedades-table-scroll {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  transition: opacity 0.15s ease;
+
+  &.is-loading {
+    opacity: 0.55;
+  }
 }
 
 .propiedades-grid {
   display: grid;
-  grid-template-columns: 2rem 56px minmax(160px, 1.4fr) minmax(120px, 1fr) 6.5rem 8rem auto;
+  // Ancho fijo en acciones: cada fila es su propio grid y con `auto` el encabezado
+  // quedaba desalineado respecto a las filas.
+  grid-template-columns: 2rem 56px minmax(140px, 1.4fr) minmax(110px, 1fr) 6.5rem 8rem 6.5rem 10rem;
   align-items: center;
-  gap: 1rem;
-  padding: 0.75rem 1.5rem;
-  min-width: 720px;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  min-width: 940px;
 }
 
 .propiedades-grid-head {
@@ -127,6 +196,24 @@
   align-items: center;
   gap: 0.5rem;
   font-weight: 500;
+}
+
+.propiedades-cell-inmueble {
+  display: block;
+  color: $cfpasto-text-muted;
+  text-transform: capitalize;
+}
+
+.propiedades-paginacion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.85rem 1.25rem;
+  font-size: $cfpasto-text-sm;
+  color: $cfpasto-text-muted;
+  border-top: 1px solid $cfpasto-border-light;
 }
 
 .propiedades-badge-destacada {

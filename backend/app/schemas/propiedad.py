@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -9,6 +10,8 @@ TipoInmueble = Literal["casa", "apartamento", "lote", "local", "finca", "apartae
 Vista = Literal["interna", "externa"]
 TipoParqueadero = Literal["interno", "externo", "carro", "moto"]
 RuralUrbano = Literal["rural", "urbano"]
+OrdenPropiedades = Literal["portada", "fecha", "precio"]
+DireccionOrden = Literal["asc", "desc"]
 
 # ─── Matriz de campos "detalle" por tipo de inmueble ────────────────────────
 # Cada tipo de inmueble solicita un set de campos distinto (ver docs/DECISIONS.md).
@@ -347,6 +350,7 @@ class PropiedadPublic(BaseModel):
     video_url: str | None
     fotos: list[PropiedadFotoPublic]
     tipo_inmueble: str
+    created_at: datetime
 
     banos: int | None
     habitaciones: int | None
